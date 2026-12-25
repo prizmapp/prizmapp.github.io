@@ -730,6 +730,65 @@
       line-height: 1.6;
       margin-top: -2px;
     }
+    #apkUrlStatus:empty { display: none; }
+    #apkUrlStatus.detected { color: var(--success, #34d399); font-weight: 600; }
+    #apkUrlStatus.invalid { color: var(--danger, #f87171); }
+    .allowed-urls-toggle {
+      display: inline;
+      margin-left: 4px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--primary);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .allowed-urls-panel {
+      margin-top: 8px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .allowed-urls-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .allowed-url-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--chip-color) 45%, transparent);
+      background: color-mix(in srgb, var(--chip-color) 12%, transparent);
+      color: var(--chip-color);
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .allowed-url-chip:hover {
+      text-decoration: none;
+      background: color-mix(in srgb, var(--chip-color) 22%, transparent);
+    }
+    .allowed-url-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--chip-color);
+      flex-shrink: 0;
+    }
+    .allowed-url-note { font-weight: 500; opacity: 0.8; font-size: 0.72rem; }
+    .allowed-urls-earn {
+      border-top: 1px solid var(--border);
+      padding-top: 9px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+    .cuty-link {
+      color: #4ade80;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
     .file-input {
       padding: 10px;
       background: var(--input-bg);
@@ -1534,10 +1593,15 @@
               <input type="text" id="appSize" maxlength="30" required placeholder="Ej: 25 MB" />
             </div>
             <div class="form-group full">
-              <label for="appApkUrl">Enlace directo o acortador monetizado (cuty) <span class="req">*</span></label>
-              <input type="url" id="appApkUrl" maxlength="500" required placeholder="https://drive.google.com/... o https://cuty.io/..." />
-              <div class="form-hint" id="apkUrlHint">
-                <strong>Solo se permiten (por seguridad):</strong> MediaFire, MEGA, Icedrive, MobiDrive, Google Drive <em>(sugerido)</em> o <strong>cuty.io</strong> (si quieres generar ingresos). No se aceptan otros hosts ni otros acortadores.
+              <label for="appApkUrl">URL permitidas (<button type="button" class="allowed-urls-toggle" id="btnShowAllowedUrls" aria-expanded="false" aria-controls="allowedUrlsPanel">ver</button>) <span class="req">*</span></label>
+              <input type="text" inputmode="url" autocomplete="off" spellcheck="false" id="appApkUrl" maxlength="500" required placeholder="Pega aquí el enlace de descarga (https://...)" />
+              <div class="form-hint" id="apkUrlStatus" aria-live="polite"></div>
+              <div class="allowed-urls-panel hidden" id="allowedUrlsPanel">
+                <div class="allowed-urls-list" id="allowedUrlsList"></div>
+                <div class="allowed-urls-earn">
+                  ¿Quieres generar ingresos con tu app? Permitimos usar
+                  <a class="cuty-link" href="https://cuty.io/ref/myststart" target="_blank" rel="noopener noreferrer">cuty</a>
+                </div>
               </div>
             </div>
             <div class="form-group full">
@@ -2483,15 +2547,85 @@
     };
     let publishConfig = DEFAULT_PUBLISH_CONFIG;
 
-    function isAllowedDownloadUrl(url) {
+    const CUTY_REF_URL = 'https://cuty.io/ref/myststart';
+    const PROVIDER_STYLE = {
+      'mediafire.com': { name: 'MediaFire', color: '#38bdf8', url: 'https://www.mediafire.com/' },
+      'mega.nz':       { name: 'MEGA', color: '#ef4444', url: 'https://mega.nz/' },
+      'mega.co.nz':    { name: 'MEGA', color: '#ef4444', url: 'https://mega.nz/' },
+      'icedrive.net':  { name: 'Icedrive', color: '#22d3ee', url: 'https://icedrive.net/' },
+      'mobidrive.com': { name: 'MobiDrive', color: '#fb923c', url: 'https://mobidrive.com/' },
+      'drive.google.com': { name: 'Google Drive', color: '#facc15', url: 'https://drive.google.com/' },
+      'cuty.io':       { name: 'cuty.io', color: '#4ade80', url: CUTY_REF_URL }
+    };
+
+    // Normaliza y detecta el proveedor por el nombre del dominio (sin importar www., http, espacios, etc.).
+    function normalizeDownloadUrl(raw) {
+      let s = String(raw || '').replace(/[\s\u00A0\u200B-\u200D\uFEFF]/g, '').trim();
+      if (!s) return { url: '', host: '', provider: '' };
+      if (!/^https?:\/\//i.test(s)) {
+        if (!/^[a-z0-9.-]+\.[a-z]{2,}(\/|$|\?|#)/i.test(s)) return { url: '', host: '', provider: '' };
+        s = 'https://' + s;
+      }
+      s = s.replace(/^http:\/\//i, 'https://');
       try {
-        const s = String(url || '').trim();
-        if (!/^https:\/\//i.test(s) || /\s/.test(s)) return false;
         const u = new URL(s);
-        if (u.protocol !== 'https:') return false;
-        const host = String(u.hostname || '').toLowerCase();
-        return publishConfig.allowedDomains.some(d => host === d || host.endsWith('.' + d));
-      } catch (e) { return false; }
+        if (u.protocol !== 'https:') return { url: '', host: '', provider: '' };
+        const host = String(u.hostname || '').toLowerCase().replace(/\.$/, '');
+        const domains = (publishConfig && Array.isArray(publishConfig.allowedDomains))
+          ? publishConfig.allowedDomains : DEFAULT_PUBLISH_CONFIG.allowedDomains;
+        for (const d of domains) {
+          if (host === d || host.endsWith('.' + d)) {
+            return { url: u.href, host, provider: (PROVIDER_STYLE[d] && PROVIDER_STYLE[d].name) || d };
+          }
+        }
+        return { url: '', host, provider: '' };
+      } catch (e) {
+        return { url: '', host: '', provider: '' };
+      }
+    }
+
+    function isAllowedDownloadUrl(url) {
+      return Boolean(normalizeDownloadUrl(url).provider);
+    }
+
+    function updateApkUrlFeedback(raw) {
+      const status = document.getElementById('apkUrlStatus');
+      if (!status) return null;
+      const info = normalizeDownloadUrl(raw);
+      status.className = 'form-hint';
+      if (info.provider) {
+        status.classList.add('detected');
+        status.textContent = '✓ Enlace detectado: ' + info.provider + ' (' + info.host + ')';
+      } else if (info.host) {
+        status.classList.add('invalid');
+        status.textContent = '✗ Host detectado: "' + info.host + '" no está en la lista permitida.';
+      } else if (String(raw || '').trim()) {
+        status.classList.add('invalid');
+        status.textContent = '✗ No se reconoció una URL válida. Ejemplo: https://www.mediafire.com/file/.../apk/file';
+      } else {
+        status.textContent = '';
+      }
+      return info;
+    }
+
+    function renderAllowedUrls() {
+      const list = document.getElementById('allowedUrlsList');
+      if (!list) return;
+      const domains = (publishConfig && Array.isArray(publishConfig.allowedDomains))
+        ? publishConfig.allowedDomains : DEFAULT_PUBLISH_CONFIG.allowedDomains;
+      const seen = {};
+      const chips = [];
+      domains.forEach(d => {
+        const st = PROVIDER_STYLE[d] || { name: d, color: '#60a5fa', url: 'https://' + d };
+        if (seen[st.name]) return;
+        seen[st.name] = true;
+        const href = d === 'cuty.io' ? CUTY_REF_URL : st.url;
+        const note = d === 'drive.google.com' ? ' <span class="allowed-url-note">(sugerido)</span>' : '';
+        chips.push('<a class="allowed-url-chip" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer" ' +
+          'style="--chip-color:' + escapeHtml(st.color) + '">' +
+          '<span class="allowed-url-dot"></span>' + escapeHtml(st.name) + note + '</a>');
+      });
+      list.innerHTML = chips.join('');
     }
 
     function populateSubcategories() {
@@ -2528,16 +2662,7 @@
       }
       populateSubcategories();
       updateShotsCount();
-      const hint = document.getElementById('apkUrlHint');
-      if (hint && publishConfig.allowedDomains) {
-        const list = publishConfig.allowedDomains.map(d => {
-          let label = escapeHtml(d);
-          if (d === 'drive.google.com') label += ' (sugerido)';
-          if (d === 'cuty.io') label += ' (generar ingresos)';
-          return '<code>' + label + '</code>';
-        }).join(', ');
-        hint.innerHTML = '<strong>Solo se permiten (por seguridad):</strong> ' + list + '. No se aceptan otros hosts ni otros acortadores.';
-      }
+      renderAllowedUrls();
     }
 
     function readFileAsDataUrl(file) {
@@ -2569,10 +2694,31 @@
       const shotsPreview = document.getElementById('screenshotsPreview');
 
       document.getElementById('appCategory').addEventListener('change', populateSubcategories);
-      document.getElementById('appApkUrl').addEventListener('change', function () {
-        const val = this.value.trim();
-        if (val && !isAllowedDownloadUrl(val)) {
-          showFormError('submitError', 'Enlace no permitido. Usa MediaFire, MEGA, Icedrive, MobiDrive, Google Drive o cuty.io.');
+      const toggleUrlsBtn = document.getElementById('btnShowAllowedUrls');
+      const allowedPanel = document.getElementById('allowedUrlsPanel');
+      if (toggleUrlsBtn && allowedPanel) {
+        toggleUrlsBtn.addEventListener('click', function () {
+          const willShow = allowedPanel.classList.contains('hidden');
+          allowedPanel.classList.toggle('hidden', !willShow);
+          toggleUrlsBtn.textContent = willShow ? 'ocultar' : 'ver';
+          toggleUrlsBtn.setAttribute('aria-expanded', String(willShow));
+        });
+      }
+      renderAllowedUrls();
+
+      const urlInput = document.getElementById('appApkUrl');
+      urlInput.addEventListener('input', function () {
+        updateApkUrlFeedback(this.value);
+      });
+      urlInput.addEventListener('change', function () {
+        const info = updateApkUrlFeedback(this.value);
+        if (info && info.url) this.value = info.url;
+        if (info && info.provider) {
+          showFormError('submitError', '');
+        } else if (info && info.host) {
+          showFormError('submitError', 'Enlace no permitido: se detectó "' + info.host + '". Usa MediaFire, MEGA, Icedrive, MobiDrive, Google Drive o cuty.io.');
+        } else if (String(this.value || '').trim()) {
+          showFormError('submitError', 'No se reconoció una URL válida. Ejemplo: https://www.mediafire.com/file/.../apk/file');
         } else {
           showFormError('submitError', '');
         }
@@ -2636,7 +2782,8 @@
       const subcategoria = document.getElementById('appSubcategory').value.trim();
       const desarrollador = document.getElementById('appDeveloper').value.trim();
       const peso = document.getElementById('appSize').value.trim();
-      const urlApk = document.getElementById('appApkUrl').value.trim();
+      const apkInfo = updateApkUrlFeedback(document.getElementById('appApkUrl').value);
+      const urlApk = apkInfo.url;
       const descripcion = document.getElementById('appDescription').value.trim();
       const iconFile = document.getElementById('appIcon').files[0];
       const shotFiles = Array.from(document.getElementById('appScreenshots').files || []);
@@ -2648,8 +2795,10 @@
       if (!categoria) return showFormError('submitError', 'La categoría es obligatoria.');
       if (!desarrollador) return showFormError('submitError', 'El desarrollador es obligatorio.');
       if (!peso) return showFormError('submitError', 'El peso es obligatorio.');
-      if (!isAllowedDownloadUrl(urlApk)) {
-        return showFormError('submitError', 'Enlace no permitido. Solo MediaFire, MEGA, Icedrive, MobiDrive, Google Drive (sugerido) o cuty.io (generar ingresos).');
+      if (!apkInfo.provider || !urlApk) {
+        return showFormError('submitError', apkInfo.host
+          ? 'Enlace no permitido: se detectó "' + apkInfo.host + '". Solo MediaFire, MEGA, Icedrive, MobiDrive, Google Drive (sugerido) o cuty.io (generar ingresos).'
+          : 'Enlace no válido. Pega la URL completa, por ejemplo: https://www.mediafire.com/file/.../DesertStrike.apk/file');
       }
       if (!descripcion) return showFormError('submitError', 'La descripción es obligatoria.');
       if (!iconFile) return showFormError('submitError', 'Debes subir el icono de la app.');
