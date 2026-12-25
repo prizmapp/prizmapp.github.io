@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="PrizmApp - Catálogo de APKs con verificación transparente.">
   <meta name="theme-color" content="#0b0a12">
-  <title>PrizmApp - Catálogo de APKs</title>
+  <title>PrizmApp - Catálogo de APKs
+  </title>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
@@ -92,6 +93,17 @@
         loaderText.textContent = 'Si tarda demasiado o el navegador bloquea el iframe, ábrela directamente:';
       }
     }, 8000);
+  </script>
+
+  <!-- Contador de vistas: se ejecuta en esta página (fuera del iframe de Apps Script) -->
+  <script
+    src="https://panelmcaddon.falix.org/presence.js"
+    data-api="https://panelmcaddon.falix.org"
+    data-position="top-left"
+    data-theme="dark"
+    data-scope="page"
+    data-label="vistas"
+    defer>
   </script>
 </body>
 </html>
