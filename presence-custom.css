@@ -1,0 +1,33 @@
+/* Estilo compacto del contador de presencia, colocado bajo el título "PrizmApp". */
+.live-presence {
+  position: static !important;
+  inset: auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  min-height: 0 !important;
+  padding: 0 1px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  font-family: inherit !important;
+  font-size: 10px !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  color: var(--text-muted, #b8b5c9) !important;
+  user-select: none;
+}
+
+.live-presence-dot {
+  width: 6px !important;
+  height: 6px !important;
+  box-shadow: none !important;
+}
+
+.live-presence-label { opacity: 0.85 !important; }
+
+@media (max-width: 680px) {
+  .live-presence { font-size: 9px !important; }
+}
