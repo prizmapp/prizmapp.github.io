@@ -1335,6 +1335,14 @@
     .policies-list { margin: 8px 0 4px 0; padding-left: 20px; font-size: 0.9rem; color: var(--text-muted); }
     .policies-list li { margin-bottom: 6px; line-height: 1.5; }
     .policy-footer { margin-top: 8px; font-size: 0.88rem; color: var(--text-muted); }
+
+    /* Perfil de desarrollador */
+    .profile-apps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+    }
+    .profile-apps-grid .app-card { cursor: pointer; }
   </style>
 </head>
 <body>
@@ -1673,6 +1681,24 @@
         </button>
       </div>
       <div class="modal-body" id="detailModalBody">
+        <!-- Se renderiza por JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: PERFIL DE DESARROLLADOR ==================== -->
+  <div class="modal-overlay" id="profileModal" aria-hidden="true">
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+      <div class="modal-header">
+        <div>
+          <h2 id="profileModalTitle">Perfil del desarrollador</h2>
+          <p id="profileModalSubtitle">Apps publicadas por este desarrollador.</p>
+        </div>
+        <button class="close-btn" type="button" data-close-modal="profileModal" aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="profileModalBody">
         <!-- Se renderiza por JS -->
       </div>
     </div>
@@ -2332,7 +2358,7 @@
           '</div>' +
           '<div class="card-body">' +
             '<h3 class="app-name" title="' + safeName + '">' + safeName + '</h3>' +
-            '<p class="app-dev" title="' + safeDev + '">' + safeDev + '</p>' +
+            '<p class="app-dev" title="' + safeDev + '"><a href="#" data-action="profile" data-dev-id="' + escapeHtml(app.desarrolladorId || '') + '" data-dev-name="' + escapeHtml(app.desarrollador || '') + '" style="color:inherit;text-decoration:none;">' + safeDev + '</a></p>' +
           '</div>' +
           '<div class="app-meta">' +
             '<span class="chip chip-cat">' + safeCat + '</span>' +
@@ -2358,6 +2384,11 @@
         const action = btn.getAttribute('data-action');
         if (action === 'detail') openDetailModal(id);
         if (action === 'security') openSecurityModal(id);
+        if (action === 'profile') {
+          const devId = btn.getAttribute('data-dev-id');
+          const devName = btn.getAttribute('data-dev-name');
+          openProfileView(devId, devName);
+        }
       });
 
       document.getElementById('searchInput').addEventListener('input', debounce(applyFilters, 180));
@@ -2399,6 +2430,7 @@
               '<p class="detail-dev">' + escapeHtml(app.desarrollador || 'Desconocido') + '</p>' +
               '<div class="detail-side-actions">' +
                 (apkUrl ? '<a class="btn btn-primary" href="' + escapeHtml(apkUrl) + '" target="_blank" rel="noopener noreferrer">Descargar APK</a>' : '<button class="btn btn-primary" disabled>Descarga no disponible</button>') +
+                '<button class="btn btn-soft" type="button" id="detailCopyLinkBtn">Copiar enlace</button>' +
                 '<button class="btn btn-soft" type="button" id="detailSecurityBtn">Ver verificación de seguridad</button>' +
               '</div>' +
             '</div>' +
@@ -2418,7 +2450,7 @@
               '<h3>Información</h3>' +
               '<div class="detail-meta-list">' +
                 '<div class="meta-item"><span class="meta-label">Paquete</span><span class="meta-value">' + escapeHtml(app.paquete || '-') + '</span></div>' +
-                '<div class="meta-item"><span class="meta-label">Desarrollador</span><span class="meta-value">' + escapeHtml(app.desarrollador || '-') + '</span></div>' +
+                '<div class="meta-item"><span class="meta-label">Desarrollador</span><span class="meta-value"><a href="#" data-action="profile" data-dev-id="' + escapeHtml(app.desarrolladorId || '') + '" data-dev-name="' + escapeHtml(app.desarrollador || '') + '" style="color:var(--accent);text-decoration:none;">' + escapeHtml(app.desarrollador || '-') + '</a></span></div>' +
                 '<div class="meta-item"><span class="meta-label">Versión</span><span class="meta-value">' + escapeHtml(app.version || '-') + '</span></div>' +
                 '<div class="meta-item"><span class="meta-label">Verificado el</span><span class="meta-value">' + escapeHtml(formatDate(app.fechaVerificacion)) + '</span></div>' +
               '</div>' +
@@ -2434,6 +2466,21 @@
       const secBtn = document.getElementById('detailSecurityBtn');
       if (secBtn) secBtn.addEventListener('click', () => openSecurityModal(app.id));
 
+      // Botón de copiar enlace
+      const copyBtn = document.getElementById('detailCopyLinkBtn');
+      if (copyBtn) copyBtn.addEventListener('click', () => {
+        const shareUrl = window.location.origin + window.location.pathname + '?app=' + encodeURIComponent(app.id);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(shareUrl).then(() => {
+            showToast('Enlace copiado al portapapeles.', 'success');
+          }).catch(() => {
+            prompt('Copia este enlace:', shareUrl);
+          });
+        } else {
+          prompt('Copia este enlace:', shareUrl);
+        }
+      });
+
       // Click en galería -> lightbox
       body.querySelectorAll('[data-gallery-index]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -2443,6 +2490,7 @@
       });
 
       openModal('detailModal');
+      updateShareUrl('app', app.id);
     }
     // -------------------- MODAL SEGURIDAD --------------------
     function openSecurityModal(id) {
@@ -2489,6 +2537,79 @@
         '<p style="margin:16px 2px 0; color: var(--text-muted); font-size: 0.8rem; line-height: 1.7;">Nota: los reportes corresponden a la verificación realizada al momento de la aprobación. Revisa siempre la fecha y los detalles del análisis.</p>';
 
       openModal('securityModal');
+    }
+
+    // -------------------- PERFIL DE DESARROLLADOR --------------------
+    async function openProfileView(devId, devName) {
+      const title = document.getElementById('profileModalTitle');
+      const subtitle = document.getElementById('profileModalSubtitle');
+      const body = document.getElementById('profileModalBody');
+      title.textContent = devName || 'Desarrollador';
+      subtitle.textContent = 'Cargando apps publicadas...';
+      body.innerHTML = '<div class="form-hint" style="padding:20px;text-align:center;">Cargando...</div>';
+      openModal('profileModal');
+
+      try {
+        const res = await runGas('getAppsByDeveloper', { developerId: devId || '', developerName: devName || '' });
+        const apps = Array.isArray(res.apps) ? res.apps : [];
+        const dev = res.developer || { id: devId || '', name: devName || '' };
+        title.textContent = dev.name || devName || 'Desarrollador';
+        subtitle.textContent = apps.length === 1 ? '1 app publicada' : apps.length + ' apps publicadas';
+
+        // Actualizar URL para compartir
+        updateShareUrl('profile', dev.id || devName || '');
+
+        if (apps.length === 0) {
+          body.innerHTML = '<div class="form-hint" style="padding:20px;text-align:center;">Este desarrollador aún no tiene apps publicadas.</div>';
+          return;
+        }
+
+        body.innerHTML = '<div class="profile-apps-grid">' + apps.map(app => {
+          const iconUrl = safeUrl(app.urlIcono);
+          const iconHtml = iconUrl
+            ? '<img class="app-icon" src="' + escapeHtml(iconUrl) + '" alt="Icono de ' + escapeHtml(app.nombre) + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">' +
+              '<div class="app-icon placeholder" style="display:none;" aria-hidden="true">' + escapeHtml((app.nombre || '?').charAt(0).toUpperCase()) + '</div>'
+            : '<div class="app-icon placeholder" aria-hidden="true">' + escapeHtml((app.nombre || '?').charAt(0).toUpperCase()) + '</div>';
+          return '<article class="app-card" style="cursor:pointer;" data-action="detail" data-id="' + escapeHtml(app.id) + '">' +
+            '<div class="card-top">' + iconHtml + '</div>' +
+            '<div class="card-body">' +
+              '<h3 class="app-name">' + escapeHtml(app.nombre || 'Sin nombre') + '</h3>' +
+              '<p class="app-dev">' + escapeHtml(app.categoria || 'Otros') + ' · v' + escapeHtml(app.version || '-') + '</p>' +
+            '</div>' +
+            '<div class="card-actions" style="margin-top:8px;">' +
+              '<button class="btn btn-ghost btn-sm" type="button" data-action="detail" data-id="' + escapeHtml(app.id) + '">Ver detalles</button>' +
+              '<a class="btn btn-primary btn-sm" href="' + escapeHtml(safeUrl(app.urlApk)) + '" target="_blank" rel="noopener noreferrer">Descargar</a>' +
+            '</div>' +
+          '</article>';
+        }).join('') + '</div>';
+
+        // Delegación de eventos dentro del perfil
+        body.querySelectorAll('[data-action="detail"]').forEach(el => {
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const appId = el.getAttribute('data-id');
+            closeModal('profileModal');
+            openDetailModal(appId);
+          });
+        });
+      } catch (err) {
+        console.error(err);
+        body.innerHTML = '<div class="form-hint" style="padding:20px;text-align:center;color:var(--danger);">No se pudo cargar el perfil: ' + escapeHtml(err.message || 'error') + '</div>';
+      }
+    }
+
+    function updateShareUrl(type, value) {
+      try {
+        const url = new URL(window.location.href);
+        if (type === 'app') {
+          url.searchParams.set('app', value);
+          url.searchParams.delete('profile');
+        } else if (type === 'profile') {
+          url.searchParams.set('profile', value);
+          url.searchParams.delete('app');
+        }
+        window.history.replaceState({}, '', url.toString());
+      } catch (e) { /* ignorar */ }
     }
 
     // -------------------- LIGHTBOX --------------------
@@ -3134,7 +3255,19 @@
       renderAuthUI();
       restoreSession(); // async, no bloquea
       loadPublishConfig();
-      loadApps();
+      await loadApps();
+
+      // Detectar query params para compartir apps/perfiles
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const appId = params.get('app');
+        const profileId = params.get('profile');
+        if (appId) {
+          setTimeout(() => openDetailModal(appId), 300);
+        } else if (profileId) {
+          setTimeout(() => openProfileView(profileId, ''), 300);
+        }
+      } catch (e) { /* ignorar */ }
     }
 
     document.addEventListener('DOMContentLoaded', init);
