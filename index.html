@@ -1330,6 +1330,11 @@
       position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
       overflow: hidden; clip: rect(1px,1px,1px,1px); white-space: nowrap; border: 0;
     }
+
+    /* Políticas de publicación */
+    .policies-list { margin: 8px 0 4px 0; padding-left: 20px; font-size: 0.9rem; color: var(--text-muted); }
+    .policies-list li { margin-bottom: 6px; line-height: 1.5; }
+    .policy-footer { margin-top: 8px; font-size: 0.88rem; color: var(--text-muted); }
   </style>
 </head>
 <body>
@@ -1628,6 +1633,20 @@
             </div>
             <div class="form-group full">
               <div class="form-error" id="submitError"></div>
+            </div>
+
+            <div class="form-group full">
+              <div class="form-note policies-box">
+                <strong>Políticas de Publicación</strong>
+                <ul class="policies-list">
+                  <li>PrizmApp es una plataforma creada para todos los usuarios que tienen proyectos y desean subir sus aplicaciones. El objetivo es ofrecer un catálogo público seguro donde cualquiera pueda descargar APKs sin problemas.</li>
+                  <li><strong>Apps no permitidas:</strong> contenido +18, contenido inseguro, ejecutables con código de inyección o cualquier material potencialmente dañino.</li>
+                  <li>Todas las apps se verifican antes de publicarse mediante fuentes de antivirus reconocidas (VirusTotal y Hybrid Analysis), además de una revisión manual por seguridad.</li>
+                  <li>El administrador solo aprueba una app si cuenta con ambas URLs de verificación (VirusTotal y Hybrid Analysis) válidas y completas.</li>
+                  <li>Solo se aceptan enlaces de descarga de proveedores autorizados: MediaFire, MEGA, Icedrive, MobiDrive, Google Drive y cuty.io.</li>
+                </ul>
+                <p class="policy-footer">Al enviar, tu app queda en estado <strong>PENDIENTE</strong> y no aparecerá en el catálogo público hasta que sea aprobada tras la verificación de seguridad.</p>
+              </div>
             </div>
           </div>
         </form>
