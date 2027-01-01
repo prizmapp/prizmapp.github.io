@@ -2708,14 +2708,15 @@
       }
       s = s.replace(/^http:\/\//i, 'https://');
       try {
-        const u = new URL(s);
-        if (u.protocol !== 'https:') return { url: '', host: '', provider: '' };
-        const host = String(u.hostname || '').toLowerCase().replace(/\.$/, '');
+        const match = s.match(/^https:\/\/([^\/?#]+)/i);
+        if (!match) return { url: '', host: '', provider: '' };
+        const host = String(match[1] || '').toLowerCase().replace(/\.$/, '').split(':')[0];
+        if (!host) return { url: '', host: '', provider: '' };
         const domains = (publishConfig && Array.isArray(publishConfig.allowedDomains))
           ? publishConfig.allowedDomains : DEFAULT_PUBLISH_CONFIG.allowedDomains;
         for (const d of domains) {
           if (host === d || host.endsWith('.' + d)) {
-            return { url: u.href, host, provider: (PROVIDER_STYLE[d] && PROVIDER_STYLE[d].name) || d };
+            return { url: s, host, provider: (PROVIDER_STYLE[d] && PROVIDER_STYLE[d].name) || d };
           }
         }
         return { url: '', host, provider: '' };
@@ -2922,8 +2923,9 @@
       const subcategoria = document.getElementById('appSubcategory').value.trim();
       const desarrollador = document.getElementById('appDeveloper').value.trim();
       const peso = document.getElementById('appSize').value.trim();
-      const apkInfo = updateApkUrlFeedback(document.getElementById('appApkUrl').value);
-      const urlApk = apkInfo.url;
+      const apkInput = document.getElementById('appApkUrl');
+      const apkInfo = updateApkUrlFeedback(apkInput.value);
+      let urlApk = apkInfo.url;
       const descripcion = document.getElementById('appDescription').value.trim();
       const iconFile = document.getElementById('appIcon').files[0];
       const shotFiles = Array.from(document.getElementById('appScreenshots').files || []);
@@ -2936,9 +2938,15 @@
       if (!desarrollador) return showFormError('submitError', 'El desarrollador es obligatorio.');
       if (!peso) return showFormError('submitError', 'El peso es obligatorio.');
       if (!apkInfo.provider || !urlApk) {
-        return showFormError('submitError', apkInfo.host
-          ? 'Enlace no permitido: se detectó "' + apkInfo.host + '". Solo MediaFire, MEGA, Icedrive, MobiDrive, Google Drive (sugerido) o cuty.io (generar ingresos).'
-          : 'Enlace no válido. Pega la URL completa, por ejemplo: https://www.mediafire.com/file/.../DesertStrike.apk/file');
+        const detected = normalizeDownloadUrl(apkInput.value);
+        if (detected.provider && detected.url) {
+          apkInput.value = detected.url;
+          urlApk = detected.url;
+        } else {
+          return showFormError('submitError', detected.host
+            ? 'Enlace no permitido: se detectó "' + detected.host + '". Solo MediaFire, MEGA, Icedrive, MobiDrive, Google Drive (sugerido) o cuty.io.'
+            : 'Enlace no válido. Usa una URL completa de MediaFire, MEGA, Icedrive, MobiDrive, Google Drive o cuty.io.');
+        }
       }
       if (!descripcion) return showFormError('submitError', 'La descripción es obligatoria.');
       if (!iconFile) return showFormError('submitError', 'Debes subir el icono de la app.');
